@@ -53,9 +53,9 @@
     },
     "win": {
       "target": "nsis",
-      "artifactName": "TomCode-0.1.15.0-Windows-x64-Setup.exe"
+      "artifactName": "TomCode-0.1.15.1-Windows-x64-Setup.exe"
     },
-    "buildVersion": "0.1.15.0",
+    "buildVersion": "0.1.15.1",
     "extraResources": [
       {
         "from": "scripts/TomCode-Command.ps1",

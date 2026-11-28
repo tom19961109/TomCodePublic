@@ -7,10 +7,10 @@ import test from 'node:test'
 import { createGitWorktree, gitWorktreeRoot, inspectGit } from '../src/desktop/git-worktrees.ts'
 
 test('creates a Git worktree only in a fresh sibling path', async (context) => {
-  const temporary = realpathSync(tmpdir())
+  const temporary = realpathSync.native(tmpdir())
   const parent = mkdtempSync(join(temporary, 'tomcode-git-'))
   context.after(() => {
-    if (realpathSync(parent).startsWith(join(temporary, 'tomcode-git-'))) {
+    if (realpathSync.native(parent).startsWith(join(temporary, 'tomcode-git-'))) {
       rmSync(parent, { force: true, recursive: true })
     }
   })
@@ -21,15 +21,22 @@ test('creates a Git worktree only in a fresh sibling path', async (context) => {
   git(source, 'init', '-b', 'main')
   git(source, '-c', 'user.name=TomCode Fixture', '-c', 'user.email=fixture@example.test', '-c', 'commit.gpgsign=false', 'commit', '--allow-empty', '-m', 'Fixture')
 
-  assert.equal(await gitWorktreeRoot(nested), realpathSync(source))
-  assert.deepEqual(await inspectGit(nested), { root: realpathSync(source), branch: 'main', bases: ['HEAD', 'refs/heads/main'] })
+  const root = await gitWorktreeRoot(nested)
+  assert.ok(root)
+  assert.equal(realpathSync.native(root), realpathSync.native(source))
+  const inspected = await inspectGit(nested)
+  assert.ok(inspected)
+  assert.deepEqual({ ...inspected, root: realpathSync.native(inspected.root) },
+    { root: realpathSync.native(source), branch: 'main', bases: ['HEAD', 'refs/heads/main'] })
   await assert.rejects(createGitWorktree(nested, nested, 'inside', 'HEAD'), /工作樹以外/)
   await assert.rejects(createGitWorktree(nested, parent, 'invalid-ref', '--force'), /基準分支/)
   assert.equal(existsSync(join(parent, 'source-invalid-ref')), false)
 
   const worktree = await createGitWorktree(nested, parent, 'feature', 'refs/heads/main')
-  assert.equal(worktree, realpathSync(join(parent, 'source-feature')))
-  assert.equal(await gitWorktreeRoot(worktree), worktree)
+  assert.equal(realpathSync.native(worktree), realpathSync.native(join(parent, 'source-feature')))
+  const worktreeRoot = await gitWorktreeRoot(worktree)
+  assert.ok(worktreeRoot)
+  assert.equal(realpathSync.native(worktreeRoot), realpathSync.native(worktree))
   assert.equal(git(worktree, 'branch', '--show-current'), 'codex/feature')
   assert.equal(git(source, 'branch', '--show-current'), 'main')
   assert.equal(git(worktree, 'rev-parse', 'HEAD'), git(source, 'rev-parse', 'HEAD'))
