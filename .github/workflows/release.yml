@@ -1,0 +1,30 @@
+name: Public Windows release
+on:
+  push:
+    tags: ['v*']
+permissions:
+  contents: write
+jobs:
+  release:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22.18.0
+          cache: npm
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm test
+      - run: npm run pack:windows
+      - name: Publish installer and checksum
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $version = (Get-Content version.json -Raw | ConvertFrom-Json).version
+          if ($version -notmatch '^\d+\.\d+\.\d+\.\d+$' -or $env:GITHUB_REF_NAME -cne "v$version") { throw 'Tag and product version must match' }
+          $name = "TomCode-$version-Windows-x64-Setup.exe"
+          $asset = Join-Path release $name
+          $hash = (Get-FileHash $asset -Algorithm SHA256).Hash.ToLowerInvariant()
+          Set-Content release/SHA256SUMS.txt "$hash  $name" -Encoding ascii
+          gh release create $env:GITHUB_REF_NAME --verify-tag --title "TomCode $version" --notes "Windows x64" $asset release/SHA256SUMS.txt
