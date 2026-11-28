@@ -1,0 +1,1 @@
+TomCode source code and its shared rules are licensed under GPL-3.0-only. Independent works created using TomCode may use a license chosen by their authors. If an output incorporates covered TomCode code, GPLv3 applies according to its terms. Third-party dependencies retain their respective licenses.
