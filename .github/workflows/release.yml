@@ -2,6 +2,8 @@ name: Public Windows release
 on:
   push:
     tags: ['v*']
+    branches: ['main']
+    paths: ['.github/release-tag']
 permissions:
   contents: write
 jobs:
@@ -9,6 +11,14 @@ jobs:
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
+      - name: Select release tag
+        run: |
+          $tag = if ($env:GITHUB_REF_TYPE -eq 'tag') { $env:GITHUB_REF_NAME } else { (Get-Content .github/release-tag -Raw).Trim() }
+          if ($tag -notmatch '^v\d+\.\d+\.\d+\.\d+$') { throw 'Invalid release tag' }
+          "RELEASE_TAG=$tag" >> $env:GITHUB_ENV
+      - uses: actions/checkout@v4
+        with:
+          ref: refs/tags/${{ env.RELEASE_TAG }}
       - uses: actions/setup-node@v4
         with:
           node-version: 22.18.0
@@ -22,9 +32,9 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           $version = (Get-Content version.json -Raw | ConvertFrom-Json).version
-          if ($version -notmatch '^\d+\.\d+\.\d+\.\d+$' -or $env:GITHUB_REF_NAME -cne "v$version") { throw 'Tag and product version must match' }
+          if ($version -notmatch '^\d+\.\d+\.\d+\.\d+$' -or $env:RELEASE_TAG -cne "v$version") { throw 'Tag and product version must match' }
           $name = "TomCode-$version-Windows-x64-Setup.exe"
           $asset = Join-Path release $name
           $hash = (Get-FileHash $asset -Algorithm SHA256).Hash.ToLowerInvariant()
           Set-Content release/SHA256SUMS.txt "$hash  $name" -Encoding ascii
-          gh release create $env:GITHUB_REF_NAME --verify-tag --title "TomCode $version" --notes "Windows x64" $asset release/SHA256SUMS.txt
+          gh release create $env:RELEASE_TAG --verify-tag --title "TomCode $version" --notes "Windows x64" $asset release/SHA256SUMS.txt
